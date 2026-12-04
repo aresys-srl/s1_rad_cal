@@ -25,7 +25,7 @@ If instead clipping is disabled, the de-noised pixel value $z_{den}$ is given by
 
 $$
 z_{den} = \begin{cases} 
-      \operatorname{sign}(|z^2| - \eta) \cdot z \sqrt{\frac{|z^2| - \eta}{|z^2|}} & \text{ if  } z \neq 0  \\
+      \operatorname{sign}(|z^2| - \eta) \cdot z \sqrt{\frac{||z^2| - \eta|}{|z^2|}} & \text{ if  } z \neq 0  \\
       0 & \text{otherwise}
 \end{cases}
 $$
