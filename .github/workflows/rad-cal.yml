@@ -10,7 +10,7 @@ on:
       - "s1-rad-cal-v*"
       - "docs-v*"
     paths:
-      - ".github/workflows/s1-rad-cal.yml"
+      - ".github/workflows/rad-cal.yml"
       - "src/**"
       - "tests/**"
       - "docs/**"
@@ -22,7 +22,7 @@ on:
     branches:
       - main
     paths:
-      - ".github/workflows/s1-rad-cal.yml"
+      - ".github/workflows/rad-cal.yml"
       - "src/**"
       - "tests/**"
       - "docs/**"
@@ -234,7 +234,7 @@ jobs:
           retention-days: 14
 
   publish:
-    needs: [ruff, pylint, unittest_linux, unittest_windows, build]
+    needs: [ruff, pylint, unittest_linux, unittest_windows, build, integration_test_linux]
     if: startsWith(github.ref_name, 's1-rad-cal-v')
 
     runs-on: ubuntu-latest
@@ -267,6 +267,8 @@ jobs:
   publish_docs:
     if: >
       ${{
+        always() &&
+        needs.doc_build.result == 'success' &&
         (startsWith(github.ref_name, 's1-rad-cal-v') || startsWith(github.ref_name, 'docs-v')) &&
         (needs.publish.result == 'success' || needs.publish.result == 'skipped')
       }}
