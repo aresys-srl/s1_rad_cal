@@ -8,6 +8,14 @@ tags:
 
 # Changelog
 
+## v1.2.0
+
+**Other changes**
+
+- Adding unit tests for angles computation with DEM
+- Improving CLI utilities
+- Docstrings and style improvements
+
 ## v1.1.0
 
 **New Features**
