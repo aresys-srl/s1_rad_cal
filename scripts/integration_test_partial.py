@@ -17,6 +17,7 @@ if __name__ == "__main__":
         test_config = json.load(f_in)
     radcal_config = Config()
     radcal_config.corrections.denoising.enabled = True
+    radcal_config.corrections.denoising.clipping = True
     os.makedirs("output", exist_ok=True)
     output_path = Path("output")
     run(

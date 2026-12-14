@@ -25,7 +25,7 @@ class EAPCorrection:
 @dataclass
 class Denoising:
     enabled: bool = False
-    clipping: bool = True
+    clipping: bool = False
     external_noise_vector_folder: Path | None = None
 
 
