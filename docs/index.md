@@ -35,7 +35,7 @@ between the radar beam and the line perpendicular to the local terrain surface- 
 flattening as mentioned in  *Flattening Gamma: Radiometric Terrain Correction for SAR Imagery* ([Small, 2011](#small2011)).
 
 <figure>
-  <img src="../assets/angles_with_dem.png" alt="Comparison between angles computed with and without a DEM">
+  <img src="assets/angles_with_dem.png" alt="Comparison between angles computed with and without a DEM">
   <figcaption>Incidence and look angles computed with and without the GETASSE30 DEM, for an area over Northern Italy</figcaption>
 </figure>
 
