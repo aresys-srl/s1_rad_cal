@@ -35,6 +35,21 @@ The input file must have the following structure:
 }
 ```
 
+## Acknowledgments and Funding
+
+This software was developed in the framework of the SAR Mission Performance Cluster (MPC) Service.
+The SAR MPC Service is financed by the European Union, through the Copernicus Programme implemented by ESA.
+Views and opinion expressed are however those of the author(s) only and the European Commission and/or ESA cannot be held responsible for any use which may be made of the information contained therein.
+
+<p align="center">
+  <img src="docs/assets/logo sar-mpc square.png" height="200" alt="SAR MPC">
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/ESA_Logo_DS.png" height="200" alt="ESA">
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/LOGO_CE_EN_RGB_VERTICAL_POS.png" height="200" alt="European Commission">
+</p>
+
+
 ## License
 
 This project is licensed under the MIT License.

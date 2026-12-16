@@ -10,6 +10,16 @@ tags:
 
 `s1-rad-cal` is the Aresys' radiometric re-calibration tool for Sentinel-1 L1 SLC and GRD products.
 
+This software was developed in the framework of the SAR Mission Performance Cluster (MPC) Service.
+The SAR MPC Service is financed by the European Union, through the Copernicus Programme implemented by ESA.
+Views and opinion expressed are however those of the author(s) only and the European Commission and/or ESA cannot be held responsible for any use which may be made of the information contained therein.
+
+<div style="display: flex; justify-content: space-around; align-items: center; gap: 20px;">
+    <img src="assets/logo sar-mpc_transparent.png" width="30%">
+    <img src="assets/ESA_Logo_DS.png" width="30%">
+    <img src="assets/LOGO_CE_EN_RGB_VERTICAL_POS.png" width="30%">
+</div>
+
 ## MPC Corrections
 
 On the basis of the information provided by the [Sentinel-1 MPC](https://sar-mpc.eu/), this tool applies a set of radiometric corrections to Sentinel-1 Level-1 products in order to improve the consistency and accuracy of radar backscatter measurements. The supported MPC corrections are:
