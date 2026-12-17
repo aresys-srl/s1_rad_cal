@@ -88,8 +88,10 @@ def run(
     if config.corrections.denoising.enabled and config.corrections.denoising.clipping:
         logger.info("Negative pixel values after de-noising will be clipped to 0")
     if config.corrections.atmospheric_attenuation.enabled:
-        logger.info(f"Atmospheric attenuation computation mode: {config.corrections.atmospheric_attenuation.mode}")
         logger.info(f"Weather dataset in use: {config.corrections.atmospheric_attenuation.weather_dataset_path}")
+        logger.info(
+            f"DEM source for atmospheric attenuation correction: {config.corrections.atmospheric_attenuation.dem}"
+        )
 
     prod = open_product(l1_product_path)
     aux_cal_xml_path_new, aux_pp1_xml_path_new = get_aux_files(
@@ -182,7 +184,6 @@ def run(
                     is_grd=is_grd,
                     clipping=config.corrections.denoising.clipping,
                 )
-
             if config.corrections.atmospheric_attenuation.enabled:
                 weather_ds = xr.open_dataset(config.corrections.atmospheric_attenuation.weather_dataset_path)
                 atmospheric_attenuation_db = compute_atmospheric_attenuation(
@@ -190,7 +191,7 @@ def run(
                     azimuth_times=block.azimuth_axis,
                     range_times=block.range_axis,
                     weather=weather_ds,
-                    mode=config.corrections.atmospheric_attenuation.mode,
+                    dem=config.corrections.atmospheric_attenuation.dem,
                 )
                 target_area *= 10 ** (atmospheric_attenuation_db / 10)
 

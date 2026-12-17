@@ -8,6 +8,12 @@ tags:
 
 # Changelog
 
+## v1.2.1
+
+**Bug Fixing**
+
+- Fixing atmospheric attenuation compensation to account for terrain elevation
+
 ## v1.2.0
 
 **Other changes**

@@ -24,6 +24,8 @@ def weather():
             "rho": (("latitude", "longitude"), np.full(shape, 10.0)),
             "P": (("latitude", "longitude"), np.full(shape, 1013.0)),
             "T": (("latitude", "longitude"), np.full(shape, 290.0)),
+            "Vt": (("latitude", "longitude"), np.full(shape, 5.0)),
+            "h_km": (("latitude", "longitude"), np.full(shape, 0.0)),
         },
         coords={
             "latitude": lat,
@@ -86,7 +88,6 @@ def test_output_shape(
         azimuth_times,
         range_times,
         weather,
-        mode="exact",
     )
 
     assert result.shape == (5, 6)

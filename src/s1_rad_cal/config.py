@@ -9,11 +9,9 @@ Rad-Cal Tool configuration
 import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
-from typing import Any, Callable, get_args
+from typing import Any, Callable
 
 from perseo_quality.core.generic_dataclasses import SARRadiometricQuantity
-
-from s1_rad_cal.corrections.atmospheric_attenuation import ComputationMode
 
 
 @dataclass
@@ -33,7 +31,7 @@ class Denoising:
 class AtmosphericAttenuation:
     enabled: bool = False
     weather_dataset_path: Path | None = None
-    mode: ComputationMode = "approx"
+    dem: Path | None = None
 
 
 @dataclass
@@ -97,10 +95,6 @@ def _to_quantity(value: str) -> SARRadiometricQuantity:
 
 
 def _validate_atmospheric_attenuation(cfg: AtmosphericAttenuation) -> None:
-    valid_modes = get_args(ComputationMode)
-    if valid_modes and cfg.mode not in valid_modes:
-        raise ValueError(f"Invalid atmospheric attenuation mode {cfg.mode!r}. Valid values: {list(valid_modes)}")
-
     if not cfg.enabled:
         return
     if cfg.weather_dataset_path is None:
@@ -155,7 +149,7 @@ def from_toml(path: str | Path) -> Config:
             AtmosphericAttenuation,
             _get_table(corrections_cfg, "atmospheric_attenuation", "corrections.atmospheric_attenuation"),
             "corrections.atmospheric_attenuation",
-            {"weather_dataset_path": _to_path},
+            {"weather_dataset_path": _to_path, "dem": _to_path},
         )
         _validate_atmospheric_attenuation(atmo)
         corrections_kwargs["atmospheric_attenuation"] = atmo
