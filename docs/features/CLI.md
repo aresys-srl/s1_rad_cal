@@ -71,12 +71,12 @@ dem = "optional/path/to/dem/tiles/folder" # (3)!
 [corrections.atmospheric_attenuation]
 enabled = true
 weather_dataset_path = "path/to/weather/dataset.nc" # (5)!
-mode = "approx"
+dem = "optional/path/to/dem/tiles/folder"
 
 [corrections.denoising]
 enabled = true
 clipping = true
-ext_noise_vector_folder = "optional/path/to/folder/containing/noise/files" # (4)!
+external_noise_vector_folder = "optional/path/to/folder/containing/noise/files" # (4)!
 ```
 
 1.  Optional, the valid radiometric quantities are `beta`, `sigma`, `gamma`. By default `beta`
@@ -96,7 +96,7 @@ ext_noise_vector_folder = "optional/path/to/folder/containing/noise/files" # (4)
 
 !!! Warning
 
-    If `ext_noise_vector_folder` is provided, the folder must contain one xml file for each channel, having the same name and same internal format of the standard
+    If `external_noise_vector_folder` is provided, the folder must contain one xml file for each channel, having the same name and same internal format of the standard
     calibration noise xml files that are present in the Sentinel-1 product.
 
 ## CLI Utilities

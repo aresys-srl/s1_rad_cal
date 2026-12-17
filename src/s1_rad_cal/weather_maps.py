@@ -18,12 +18,7 @@ from perseo_core.timing import PreciseDateTime
 
 ERA5_RESOLUTION_DEG = 0.25
 
-REQUIRED_VARS = {
-    "P": "hPa",
-    "T": "K",
-    "rho": "g m-3",
-    "Td": "K",
-}
+REQUIRED_VARS = {"P": "hPa", "T": "K", "rho": "g m-3", "Td": "K", "Vt": "kg m-2"}
 
 REQUIRED_COORDS = ["latitude", "longitude"]
 
@@ -32,6 +27,7 @@ LIMITS = {
     "T": (180.0, 330.0),
     "Td": (180.0, 330.0),
     "rho": (0.0, 40.0),
+    "Vt": (0.0, 100.0),
 }
 
 
@@ -118,6 +114,7 @@ def download_itu676_era5_weather_data(
         "2m_temperature",
         "2m_dewpoint_temperature",
         "surface_pressure",
+        "total_column_water_vapour",
     ]
 
     request = {
@@ -154,6 +151,7 @@ def download_itu676_era5_weather_data(
         "t2m": ["t2m", "2m_temperature"],
         "d2m": ["d2m", "2m_dewpoint_temperature"],
         "sp": ["sp", "surface_pressure"],
+        "tcwv": ["tcwv", "total_column_water_vapour"],
     }
 
     def get_variable(short_name):
@@ -165,6 +163,7 @@ def download_itu676_era5_weather_data(
     T = get_variable("t2m")
     Td = get_variable("d2m")
     P_pa = get_variable("sp")
+    Vt = get_variable("tcwv")
 
     P = P_pa / 100.0
 
@@ -176,19 +175,13 @@ def download_itu676_era5_weather_data(
     # rho in g/m^3, temperature in K.
     rho = 216.7 * e_hpa / T
 
-    result = xr.Dataset(
-        {
-            "P": P,
-            "T": T,
-            "rho": rho,
-            "Td": Td,
-        }
-    )
+    result = xr.Dataset({"P": P, "T": T, "rho": rho, "Td": Td, "Vt": Vt})
 
     result["P"].attrs["units"] = "hPa"
     result["T"].attrs["units"] = "K"
     result["rho"].attrs["units"] = "g m-3"
     result["Td"].attrs["units"] = "K"
+    result["Vt"].attrs["units"] = "kg m-2"
 
     result.attrs["time_utc"] = time.isoformat()
     result.attrs["source"] = "Copernicus ERA5 reanalysis"

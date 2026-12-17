@@ -9,56 +9,77 @@ tags:
 
 # Atmospheric Attenuation
 
-The [ITU-R Recommendation P.676](https://www.itu.int/rec/R-REC-p.676/en), published by the International Telecommunication Union (ITU), Radiocommunication Sector (ITU-R),
-describes methods for calculating the attenuation of radio waves caused by atmospheric gases, primarily oxygen (O₂) and water vapour (H₂O).
-When an electromagnetic wave propagates through the Earth's atmosphere, part of its energy is absorbed by atmospheric molecules, oxygen and water vapour being the two main contributors.
-This absorption causes a reduction in the received signal power, commonly expressed as atmospheric attenuation in decibels (dB).
-Recommendation P.676 provides mathematical models and computational procedures to estimate this attenuation as a function of:
+As a radar signal travels through the atmosphere, part of its energy is absorbed by gas molecules, mainly oxygen and water vapour. This reduces the received power and, if left uncorrected, biases the radiometric calibration. `s1-rad-cal` estimates this loss using [ITU-R Recommendation P.676](https://www.itu.int/rec/R-REC-p.676/en), published by the Radiocommunication Sector of the International Telecommunication Union (ITU-R).
+
+!!! tip "Is this correction relevant for Sentinel-1?"
+    Sentinel-1 operates in the C-band, at a centre frequency of approximately 5.405 GHz.
+    At this frequency, gaseous absorption is very small and often negligible, so this correction is **optional** and mainly useful for quantifying residual error or for high-accuracy work.
+
+## Background
+
+Oxygen and water vapour have resonant molecular transitions. When the wave frequency is close to one of these resonances, the molecules absorb more energy. At 5.405 GHz the radar operates well away from the strongest lines, which is why the effect is small.
+
+Recommendation P.676 provides models to estimate this attenuation as a function of:
 
 - frequency
 - pressure
 - temperature
 - water vapour density
 - elevation angle
+- total column vertically-integrated water vapour
+- terrain height
 
-Atmospheric attenuation occurs because oxygen and water-vapour molecules have resonant rotational transitions. When the frequency of an electromagnetic wave
-approaches one of these molecular absorption frequencies, energy is transferred from the electromagnetic wave to the atmospheric molecules.
-
-The total specific attenuation is expressed as:
+The total specific attenuation is the sum of the oxygen and water-vapour contributions:
 
 $$
 \gamma = \gamma_o + \gamma_w
 $$
 
-being $\gamma$ total gaseous specific attenuation (dB/km), and $\gamma_o$ and $\gamma_w$ the oxygen and water contributions, respectively.
+where $\gamma$ is the total gaseous specific attenuation (dB/km), and $\gamma_o$ and $\gamma_w$ are the oxygen and water-vapour contributions, respectively.
 
-The total attenuation $A$ (db) along a propagation path is obtained by integrating the specific attenuation over the path:
+The total attenuation $A$ (dB) along a propagation path of length $L$ is obtained by integrating the specific attenuation along the path:
 
 $$
-A = \int_0^L \gamma(s) ds
+A = \int_0^L \gamma(s) \, ds
 $$
 
-For Sentinel-1 acquisitions, the path length is equal to two times the slant range distance.
-
-!!! Tip
-    Sentinel-1 operates in the C-band, at a centre frequency of approximately 5.405 GHz.
-    At this frequency, atmospheric gaseous absorption by oxygen and water vapour is generally very small, and often negligible.
+For SAR acquisitions the signal travels from the sensor to the ground and back, so for Sentinel-1 the path length $L$ is twice the slant-range distance.
 
 ## Implementation
 
-In order to compute the atmospheric attenuation, `s1-rad-cal` makes use of the [ITU-Rpy package](https://itu-rpy.readthedocs.io/en/latest/index.html), that provides a python implementation
-of the [ITU-R Recommendation P.676](https://www.itu.int/rec/R-REC-p.676/en). In particular, the user can choose whether to use the `approx` or `exact` method 
-in the `s1-rad-cal` configuration. If `approx` the method described in Annex 2 of the [ITU-R Recommendation P.676](https://www.itu.int/rec/R-REC-p.676/en) is used, otherwise the method
-described in Annex 1 is used.
+`s1-rad-cal` computes the attenuation with the [ITU-Rpy package](https://itu-rpy.readthedocs.io/en/latest/index.html), a Python implementation of Recommendation P.676. The terrain height used in the calculation can be set in one of two ways:
+
+| Option | Description |
+|--------|-------------|
+| GETASSE30 DEM | Uses the real terrain height at each location (more accurate over relief). |
+| Zero height | Assumes the surface is at sea level (faster, no DEM required). |
+
+
+The resulting attenuation is projected onto SAR geometry and interpolated along the range and azimuth time axes.
 
 ## Weather Dataset
 
-As mentioned above this model requires as input values for temperature, pressure, and water vapour density. `s1-rad-cal` provides two [CLI utilities](CLI.md#cli-utilities) to download weather datasets
-from the [Copernicus Climate Data Store](https://cds.climate.copernicus.eu/) in the format required by this tool. In order to use these functionalities, the user must first [setup the
-CDS API key](https://cds.climate.copernicus.eu/how-to-api).
+The model needs the following meteorological inputs:
 
+| Variable | Unit |
+|----------|------|
+| Temperature | °C |
+| Pressure | hPa |
+| Water vapour density | g/m³ |
+| Total column vertically-integrated water vapour | kg/m² |
+
+
+`s1-rad-cal` provides two [CLI utilities](CLI.md#cli-utilities) to download these variables from the [Copernicus Climate Data Store](https://cds.climate.copernicus.eu/) (CDS) in the format the tool expects.
+
+!!! note "CDS account required"
+    Before using these utilities you must [set up your CDS API key](https://cds.climate.copernicus.eu/how-to-api).
+
+## Example
 
 <figure>
-  <img src="../assets/atmospheric_attenuation.png" alt="Atmospheric attenuation">
-  <figcaption>Pressure, water vapour density, temperature, and resulting atmospheric attenuation over an area in Southern Italy. Atmospheric attenuation is then projected onto SAR space and interpolated on range and azimuth time axis.</figcaption>
+  <img src="../assets/atmospheric_attenuation.png" alt="Four maps showing pressure, water vapour density, temperature, and the resulting atmospheric attenuation over Southern Italy">
+  <figcaption>
+    Pressure, water vapour density, temperature, and the resulting atmospheric attenuation over an area in Southern Italy.
+    The attenuation is then projected onto SAR geometry and interpolated along the range and azimuth time axes.
+  </figcaption>
 </figure>

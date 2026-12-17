@@ -29,6 +29,7 @@ def make_valid_dataset(shape=(3, 4)) -> xr.Dataset:
             "T": var(290.0, "K"),
             "Td": var(285.0, "K"),
             "rho": var(10.0, "g m-3"),
+            "Vt": var(5.0, "kg m-2"),
         },
         coords={"latitude": lat, "longitude": lon},
     )
@@ -52,13 +53,16 @@ def make_era5_raw_dataset(descriptive_names: bool = False) -> xr.Dataset:
     shape = (len(lat), len(lon))
     dims = ("latitude", "longitude")
     names = (
-        ("2m_temperature", "2m_dewpoint_temperature", "surface_pressure") if descriptive_names else ("t2m", "d2m", "sp")
+        ("2m_temperature", "2m_dewpoint_temperature", "surface_pressure", "total_column_water_vapour")
+        if descriptive_names
+        else ("t2m", "d2m", "sp", "tcwv")
     )
     return xr.Dataset(
         {
             names[0]: (dims, np.full(shape, 290.0)),
             names[1]: (dims, np.full(shape, 283.15)),
             names[2]: (dims, np.full(shape, 101325.0)),
+            names[3]: (dims, np.full(shape, 5.0)),
         },
         coords={"latitude": lat, "longitude": lon},
     )
@@ -230,7 +234,12 @@ class TestDownloadRequest:
 
         assert call["name"] == "reanalysis-era5-single-levels"
         assert req["product_type"] == ["reanalysis"]
-        assert req["variable"] == ["2m_temperature", "2m_dewpoint_temperature", "surface_pressure"]
+        assert req["variable"] == [
+            "2m_temperature",
+            "2m_dewpoint_temperature",
+            "surface_pressure",
+            "total_column_water_vapour",
+        ]
         assert req["year"] == ["2024"]
         assert req["month"] == ["03"]
         assert req["day"] == ["07"]
@@ -271,7 +280,7 @@ class TestDownloadOutput:
     def test_returns_expected_variables_and_units(self, tmp_path, fake_cds):
         result = download(tmp_path)
 
-        assert set(result.data_vars) == {"P", "T", "rho", "Td"}
+        assert set(result.data_vars) == {"P", "T", "rho", "Td", "Vt"}
         for var, unit in wm.REQUIRED_VARS.items():
             assert result[var].attrs["units"] == unit
         assert "latitude" in result.coords and "longitude" in result.coords
@@ -311,7 +320,7 @@ class TestDownloadOutput:
         assert out.exists()
 
         with xr.open_dataset(out) as saved:
-            assert set(saved.data_vars) == {"P", "T", "rho", "Td"}
+            assert set(saved.data_vars) == {"P", "T", "rho", "Td", "Vt"}
             np.testing.assert_allclose(saved["P"].values, result["P"].values)
             assert saved["P"].attrs["units"] == "hPa"
             assert saved.attrs["source"] == "Copernicus ERA5 reanalysis"

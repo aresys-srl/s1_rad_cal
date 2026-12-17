@@ -6,11 +6,12 @@ Atmospheric attenuation according to Recommendation ITU-R P.676-13
 ------------------------------------------------------------------
 """
 
-from typing import Literal
+from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
 import xarray as xr
+from eo_products.dem.getasse30 import get_dem_altitudes
 from eo_products.sentinel1.utilities import S1ChannelMetadata
 from itur.models.itu676 import gaseous_attenuation_slant_path
 from perseo_core.geometry.angles import compute_incidence_angles
@@ -18,15 +19,13 @@ from perseo_core.geometry.coordinates.conversions import llh2xyz
 from perseo_core.geometry.geocoding import inverse_geocoding_monostatic
 from scipy.interpolate import LinearNDInterpolator
 
-ComputationMode = Literal["exact", "approx"]
-
 
 def compute_atmospheric_attenuation(
     channel_metadata: S1ChannelMetadata,
     azimuth_times: npt.NDArray[np.floating],
     range_times: npt.NDArray[np.floating],
     weather: xr.Dataset,
-    mode: ComputationMode,
+    dem: Path | None = None,
 ) -> npt.NDArray[np.floating]:
     """Compute atmospheric attenuation using the ITU-R 676 recommendation.
 
@@ -41,14 +40,13 @@ def compute_atmospheric_attenuation(
     weather : xr.Dataset
         weather Dataset containing values for temperature `T` [K], pressure `P` [hPa],
         and water vapor density `rho` [g/m^3].
-    mode: ComputationMode
-        `gaseous_attenuation_slant_path` computation mode, "approx" or "exact"
+    dem : Path | None, optional
+        path to DEM tiles folder, by default None
     Returns
     -------
     npt.NDArray[np.floating]
         Atmospheric attenuation [dB] of shape `(len(azimuth_times), len(range_times)`.
     """
-
     az_time = azimuth_times[len(azimuth_times) // 2]  # block center
     weather_lon_grid, weather_lat_grid = np.meshgrid(weather.longitude.values, weather.latitude.values)
     weather_coords = np.column_stack((weather_lat_grid.ravel(), weather_lon_grid.ravel()))
@@ -65,6 +63,8 @@ def compute_atmospheric_attenuation(
     rho = np.squeeze(weather["rho"].values)
     pressure = np.squeeze(weather["P"].values)
     temperature = np.squeeze(weather["T"].values)
+    Vt = np.squeeze(weather["Vt"].values) if dem is not None else None
+    h_km = 1e-3 * get_dem_altitudes(coords=weather_coords, dem=dem).reshape(Vt.shape) if dem is not None else None
 
     # Incidence angle assumed azimuth-invariant
     incidence_angles = compute_incidence_angles(
@@ -75,17 +75,22 @@ def compute_atmospheric_attenuation(
         radians=False,
     )
     elevation = 90.0 - incidence_angles.reshape(rho.shape)
-    attenuation = (
-        2
-        * gaseous_attenuation_slant_path(
-            f=channel_metadata.dataset_info.fc_hz / 1e9,
-            el=elevation,
-            rho=rho,
-            P=pressure,
-            T=temperature,
-            mode=mode,
-        ).value
-    )
+    with np.errstate(over="ignore"):
+        attenuation = (
+            2
+            * gaseous_attenuation_slant_path(
+                f=channel_metadata.dataset_info.fc_hz / 1e9,
+                el=elevation,
+                rho=rho,
+                P=pressure,
+                T=temperature,
+                V_t=Vt,
+                h=h_km,
+                mode="approx",
+            ).value
+        )
+
+    assert np.all(np.isfinite(attenuation))
     az0 = azimuth_times[0]
     az_grid, rg_grid = np.meshgrid(azimuth_times - az0, range_times, indexing="ij")
     interp = LinearNDInterpolator(
