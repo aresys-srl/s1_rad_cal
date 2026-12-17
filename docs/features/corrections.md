@@ -8,13 +8,29 @@ tags:
 
 # MPC Radiometric Corrections
 
-## Absolute Calibration Constant
+This page describes the radiometric corrections applied by the software, based on the
+recalibration parameters published by the SAR Mission Performance Centre (SAR-MPC).
 
-The absolute calibration constant is a scaling factor used in the Sentinel-1 Level-1 processor to convert raw pixel intensity values (Digital Numbers, DN) into normalized radar backscatter values.
+## Prerequisites: auxiliary data files
 
-The calibration constants distributed with Sentinel-1 products are derived from calibration activities performed by the SAR Mission Performance Centre (SAR-MPC). Updated calibration constants are provided in the `AUX_CAL` auxiliary files available from the [SAR-MPC AUX_CAL repository](https://sar-mpc.eu/adf/aux_cal/).
+Auxiliary Data Files (ADF) such as `AUX_CAL` and `AUX_PP1` are required inputs for the
+corrections. To find the most recent files and download them, you can use the open-source tool
+[mpc.sentinel1_adf_management](https://github.com/s1tools/mpc.sentinel1_adf_management);
+see its documentation for installation and usage.
 
-The `AUX_CAL` files are required inputs for applying the updated absolute calibration correction. The absolute calibration correction is a constant scaling factor applied to linear data and is given by the following expression
+Alternatively, you can download files manually and browse ADF lists on the
+[official SAR-MPC website](https://sar-mpc.eu/).
+
+## Absolute calibration constant
+
+The absolute calibration constant is a scaling factor used by the Sentinel-1 Level-1 processor
+to convert raw pixel intensity values (Digital Numbers, DN) into normalized radar backscatter.
+
+The constants distributed with Sentinel-1 products are derived from calibration activities
+performed by SAR-MPC. Updated constants are published in the `AUX_CAL` files available from the
+[SAR-MPC AUX_CAL repository](https://sar-mpc.eu/adf/aux_cal/).
+
+The correction is a constant scaling factor applied to linear data:
 
 $$
 \text{absolute calibration correction} = \frac{\text{original absolute calibration constant}}{\text{updated absolute calibration constant}}
@@ -22,65 +38,92 @@ $$
 
 ## Processing gain
 
-The processing gain is a mode- and polarization-dependent scaling factor applied during the Sentinel-1 Level-1 processing chain. It is required for accurate absolute radiometric calibration and radiometric reprocessing.
+The processing gain is a mode and polarization dependent scaling factor applied during Level-1
+processing. It is required for accurate absolute radiometric calibration and reprocessing.
 
-The processing gain values used during the generation of Level-1 products are not explicitly stored in the product annotations. Instead, they are recorded in the history information of the `AUX_PP1` auxiliary files.
-
-This software automatically:
+The gain values used to generate a Level-1 product are not stored in the product annotations.
+They are recorded in the history information of the `AUX_PP1` files. The software therefore:
 
 1. identifies the processing gain applied during the original Level-1 processing;
-2. retrieves the updated processing gain value from a user-provided `AUX_PP1` dataset;
-3. applies the required correction.
+2. retrieves the updated processing gain from a user-provided `AUX_PP1` dataset;
+3. applies the correction.
 
-Similarly to the absolute calibration constant correction, the processing gain correction is a constant scaling factor applied to linear data given by:
+As with the absolute calibration constant, the correction is a constant scaling factor applied
+to linear data:
 
 $$
 \text{processing gain correction} = \frac{\text{updated processing gain}}{\text{original processing gain}}
 $$
 
-The software requires a local collection of `AUX_PP1` files to perform this automatic matching. A default dataset is included in: `data\AUX_PP1`. Users can also create their own dataset by downloading the required `AUX_PP1` files from the [SAR-MPC AUX_PP1 repository](https://sar-mpc.eu/adf/aux_pp1/).
+### Setting up the `AUX_PP1` dataset
 
-The location of the `AUX_PP1` dataset must be provided through the `AUX_PP1_DATASET` environment variable:
+Automatic matching requires a local collection of `AUX_PP1` files. A default dataset is
+included in `data/AUX_PP1`. You can also build your own by downloading files from the
+[SAR-MPC AUX_PP1 repository](https://sar-mpc.eu/adf/aux_pp1/).
 
-``` bash
-export AUX_PP1_DATASET=/path/to/AUX_PP1/dataset  # linux
-$env:AUX_PP1_DATASET = /path/to/AUX_PP1/dataset  # windows
-```
+Provide the dataset location through the `AUX_PP1_DATASET` environment variable:
 
-!!! Warning
+=== "Linux"
 
-    All AUX_PP1 files must be extracted before running the software. Compressed archives are not supported directly.
+    ```bash
+    export AUX_PP1_DATASET=/path/to/AUX_PP1/dataset
+    ```
 
-## Elevation Antenna Pattern
+=== "Windows (PowerShell)"
 
-The Sentinel-1 elevation antenna pattern (EAP) correction compensates for range-dependent variations in antenna gain. The correction uses complex two-way antenna gain patterns provided in the `AUX_CAL` calibration files to restore accurate absolute radiometric measurements.
+    ```powershell
+    $env:AUX_PP1_DATASET = "C:\path\to\AUX_PP1\dataset"
+    ```
 
-User can decide from the configuration file whether to account for terrain-induced variations in elevation angle through the [GETASSE30 Digital Elevation Model (DEM)](https://step.esa.int/main/wp-content/help/versions/9.0.0/snap/org.esa.snap.snap.help/desktop/GETASSE30ElevationModel.html).
-In such case, the DEM is used to compute local elevation angles required for the correct interpolation of the EAP.
-The location of the GETASSE30 DEM dataset must be provided through the configuration file, see [configuration](CLI.md#configuration-file) for more details.
-The DEM tiles must be downloaded separately and extracted before use. The software expects the raw binary tile files (e.g. `45N015E.GETASSE30`) to be available directly inside the folder specified in the configuration file. GETASSE30 tiles can be downloaded from the [ESA official archive](https://step.esa.int/auxdata/dem/GETASSE30/).
+!!! warning
 
-!!! Warning
+    All `AUX_PP1` files must be extracted before running the software. Compressed archives
+    are not supported.
 
-    Tiles are stored as compressed ZIP files and they need to be extracted before usage.
+## Elevation antenna pattern
 
-The elevation antenna pattern correction is implemented as follows:
+The elevation antenna pattern (EAP) correction compensates for range-dependent variations in
+antenna gain, using the complex two-way antenna gain patterns in the `AUX_CAL` files to restore
+accurate absolute radiometric measurements.
 
-- Original EAP is retrieved from product metadata.
-- Look angles are computed. Roll is then subtracted to retrieve the elevation angle.
-- The updated EAP is retrieved from `AUX_CAL` file.
-- For each raster pixel the updated EAP is interpolated using the elevation angle computed before.
-- Each pixel is multiplied by the correction given by:
+### Terrain-induced variations (optional)
+
+In the configuration file you can choose whether to account for terrain-induced variations in
+elevation angle using the
+[GETASSE30 Digital Elevation Model (DEM)](https://step.esa.int/main/wp-content/help/versions/9.0.0/snap/org.esa.snap.snap.help/desktop/GETASSE30ElevationModel.html).
+When enabled, the DEM is used to compute the local elevation angles needed to interpolate the
+EAP correctly.
+
+The DEM location is set in the configuration file; see
+[configuration](CLI.md#configuration-file). Tiles can be downloaded from the
+[ESA official archive](https://step.esa.int/auxdata/dem/GETASSE30/) and must be placed,
+extracted, directly in the configured folder. The software expects the raw binary tile files
+(e.g. `45N015E.GETASSE30`).
+
+!!! warning
+
+    GETASSE30 tiles are distributed as ZIP files and must be extracted before use.
+
+### Algorithm
+
+1. Retrieve the original EAP from the product metadata.
+2. Compute the look angles, then subtract the roll to obtain the elevation angle.
+3. Retrieve the updated EAP from the `AUX_CAL` file.
+4. For each raster pixel, interpolate the updated EAP at the computed elevation angle.
+5. Multiply each pixel by the correction:
 
 $$
 \text{EAP correction} = \sqrt{\left|\frac{\text{original EAP}}{\text{updated EAP}}\right|} e^{\mathrm{i} \phase{\frac{\text{original EAP}}{\text{updated EAP}}}}
 $$
 
-For GRD products, only the module of the $\text{EAP correction}$ is considered.
+For GRD products only the magnitude of the correction is applied, since GRD data carry no phase.
 
 ## Examples
 
 <figure>
-  <img src="../assets/correction_example.png" alt="Effect of radiometric corrections on S1C IW1 data over northern Italy">
-  <figcaption>Effect of radiometric corrections on S1C IW1 data over Northern Italy, taking into account terrain-induced variations</figcaption>
+  <img src="../assets/correction_example.png" alt="Sentinel-1C IW1 backscatter over northern Italy before and after radiometric correction">
+  <figcaption>
+    Effect of the radiometric corrections on Sentinel-1C IW1 data over northern Italy,
+    including terrain-induced variations.
+  </figcaption>
 </figure>
