@@ -16,6 +16,62 @@ from scipy.interpolate import LinearNDInterpolator
 WGS84 = Geod(ellps="WGS84")
 
 
+def compute_terrain_normal(
+    dem_values: npt.NDArray[np.floating],
+    dem_lat_axis: npt.NDArray[np.floating],
+    dem_lon_axis: npt.NDArray[np.floating],
+) -> npt.NDArray[np.floating]:
+    """
+    Computes ECEF terrain unit normal vectors via numeric differentiation
+    of the llh2xyz transform.
+
+    Parameters
+    ----------
+    dem_values : npt.NDArray[np.floating]
+        DEM heights of shape (N_lat, N_lon).
+    dem_lat_axis : npt.NDArray[np.floating]
+        Latitude axis in degrees of shape (N_lat,).
+    dem_lon_axis : npt.NDArray[np.floating]
+        Longitude axis in degrees of shape (N_lon,).
+
+    Returns
+    -------
+    npt.NDArray[np.floating]
+        Array of shape (N_lat, N_lon, 3) with unit normal components (nx, ny, nz).
+    """
+    if not np.all(np.diff(dem_lon_axis) > 0):
+        msg = "dem_lon_axis must be monotonic increasing. If it crosses the antimeridian, unwrap it first"
+        raise ValueError(msg)
+    if not (np.all(np.diff(dem_lat_axis) > 0) or np.all(np.diff(dem_lat_axis) < 0)):
+        msg = "dem_lat_axis must be strictly monotonic"
+        raise ValueError(msg)
+    if dem_values.shape != (len(dem_lat_axis), len(dem_lon_axis)):
+        msg = (
+            f"dem_values shape {dem_values.shape} does not match "
+            f"axis lengths ({len(dem_lat_axis)}, {len(dem_lon_axis)})"
+        )
+        raise ValueError(msg)
+
+    lat_rad = np.radians(dem_lat_axis)
+    lon_rad = np.radians(dem_lon_axis)
+
+    lat_grid, lon_grid = np.meshgrid(lat_rad, lon_rad, indexing="ij")
+
+    # Stack into (N_lat * N_lon, 3) for llh2xyz, then reshape back to the grid
+    llh = np.stack([lat_grid.ravel(), lon_grid.ravel(), dem_values.ravel()], axis=-1)
+    xyz = llh2xyz(llh, radians=True).reshape(*dem_values.shape, 3)
+
+    # Numeric partials w.r.t. lat_rad / lon_rad, one vector per grid node
+    dR_dlat = np.gradient(xyz, lat_rad, axis=0)
+    dR_dlon = np.gradient(xyz, lon_rad, axis=1)
+
+    # Outward normal: East x North = Up
+    n_raw = np.cross(dR_dlon, dR_dlat)
+    norm = np.linalg.norm(n_raw, axis=-1, keepdims=True)
+
+    return n_raw / norm
+
+
 def _geocode_dem_to_sar_raster(
     dem_values: npt.NDArray[np.floating],
     dem_lat_axis: npt.NDArray[np.floating],
@@ -103,136 +159,6 @@ def _geocode_dem_to_sar_raster(
         normal_raster = normal_raster / norm
 
     return ground_points_raster, normal_raster
-
-
-def _compute_df_dh(
-    cos_lat: npt.NDArray[np.floating],
-    sin_lat: npt.NDArray[np.floating],
-    cos_lon: npt.NDArray[np.floating],
-    sin_lon: npt.NDArray[np.floating],
-) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-    """Compute the partial derivative of ECEF coordinates with respect to height (df/dh)."""
-    x = cos_lat * cos_lon
-    y = cos_lat * sin_lon
-    z = sin_lat * np.ones_like(cos_lon)
-    return x, y, z
-
-
-def _compute_df_dlat(
-    cos_lat: npt.NDArray[np.floating],
-    sin_lat: npt.NDArray[np.floating],
-    cos_lon: npt.NDArray[np.floating],
-    sin_lon: npt.NDArray[np.floating],
-    height_m: npt.NDArray[np.floating],
-    meridian_radius: npt.NDArray[np.floating],
-) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-    """Compute the partial derivative of ECEF coordinates with respect to latitude in radians (df/dlat)."""
-    scale = meridian_radius + height_m
-
-    x = -scale * sin_lat * cos_lon
-    y = -scale * sin_lat * sin_lon
-    z = scale * cos_lat * np.ones_like(cos_lon)
-
-    return x, y, z
-
-
-def _compute_df_dlon(
-    cos_lat: npt.NDArray[np.floating],
-    cos_lon: npt.NDArray[np.floating],
-    sin_lon: npt.NDArray[np.floating],
-    height_m: npt.NDArray[np.floating],
-    prime_vertical_radius: npt.NDArray[np.floating],
-) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-    """Compute the partial derivative of ECEF coordinates with respect to longitude in radians (df/dlon)."""
-    scale = (prime_vertical_radius + height_m) * cos_lat
-
-    x = -scale * sin_lon
-    y = scale * cos_lon
-    z = np.zeros_like(x)
-
-    return x, y, z
-
-
-def compute_terrain_normal(
-    dem_values: npt.NDArray[np.floating],
-    dem_lat_axis: npt.NDArray[np.floating],
-    dem_lon_axis: npt.NDArray[np.floating],
-) -> npt.NDArray[np.floating]:
-    """Compute ECEF outward terrain unit normal vectors.
-
-    Parameters
-    ----------
-    dem_values : npt.NDArray[np.floating]
-        DEM ellipsoidal heights of shape (N_lat, N_lon).
-    dem_lat_axis : npt.NDArray[np.floating]
-        Latitude axis in degrees of shape (N_lat,).
-    dem_lon_axis : npt.NDArray[np.floating]
-        Longitude axis in degrees of shape (N_lon,).
-
-    Returns
-    -------
-    npt.NDArray[np.floating]
-        Array of shape (N_lat, N_lon, 3) with unit normal components (nx, ny, nz).
-
-    """
-    if not np.all(np.diff(dem_lon_axis) > 0):
-        msg = "dem_lon_axis must be monotonic increasing. If it crosses the antimeridian, unwrap it first"
-        raise ValueError(msg)
-    if not (np.all(np.diff(dem_lat_axis) > 0) or np.all(np.diff(dem_lat_axis) < 0)):
-        msg = "dem_lat_axis must be strictly monotonic"
-        raise ValueError(msg)
-    if dem_values.shape != (len(dem_lat_axis), len(dem_lon_axis)):
-        msg = (
-            f"dem_values shape {dem_values.shape} does not match "
-            f"axis lengths ({len(dem_lat_axis)}, {len(dem_lon_axis)})"
-        )
-        raise ValueError(msg)
-
-    lat_rad = np.radians(dem_lat_axis)
-    lon_rad = np.radians(dem_lon_axis)
-
-    dh_dlat = np.gradient(dem_values, lat_rad, axis=0)
-    dh_dlon = np.gradient(dem_values, lon_rad, axis=1)
-
-    cos_lat = np.cos(lat_rad)[:, None]
-    sin_lat = np.sin(lat_rad)[:, None]
-    cos_lon = np.cos(lon_rad)[None, :]
-    sin_lon = np.sin(lon_rad)[None, :]
-
-    denom_meridian_radius = (1.0 - WGS84.es * sin_lat[:, 0] ** 2) ** 1.5
-    meridian_radius = (WGS84.a * (1.0 - WGS84.es) / denom_meridian_radius)[:, None]
-
-    denom_prime_vertical_radius = np.sqrt(1.0 - WGS84.es * sin_lat[:, 0] ** 2)
-    prime_vertical_radius = (WGS84.a / denom_prime_vertical_radius)[:, None]
-
-    dh_x, dh_y, dh_z = _compute_df_dh(cos_lat, sin_lat, cos_lon, sin_lon)
-    dlat_x, dlat_y, dlat_z = _compute_df_dlat(cos_lat, sin_lat, cos_lon, sin_lon, dem_values, meridian_radius)
-    dlon_x, dlon_y, dlon_z = _compute_df_dlon(cos_lat, cos_lon, sin_lon, dem_values, prime_vertical_radius)
-
-    dr_dlat_x = dlat_x + dh_x * dh_dlat
-    dr_dlat_y = dlat_y + dh_y * dh_dlat
-    dr_dlat_z = dlat_z + dh_z * dh_dlat
-
-    dr_dlon_x = dlon_x + dh_x * dh_dlon
-    dr_dlon_y = dlon_y + dh_y * dh_dlon
-    dr_dlon_z = dlon_z + dh_z * dh_dlon
-
-    # cross product component-wise
-    nx_raw = dr_dlon_y * dr_dlat_z - dr_dlon_z * dr_dlat_y
-    ny_raw = dr_dlon_z * dr_dlat_x - dr_dlon_x * dr_dlat_z
-    nz_raw = dr_dlon_x * dr_dlat_y - dr_dlon_y * dr_dlat_x
-
-    norm = np.sqrt(nx_raw**2 + ny_raw**2 + nz_raw**2)
-    norm = np.where(norm > np.finfo(float).eps, norm, np.nan)
-
-    return np.stack(
-        [
-            nx_raw / norm,
-            ny_raw / norm,
-            nz_raw / norm,
-        ],
-        axis=-1,
-    )
 
 
 def compute_terrain_corrected_incidence_angles(

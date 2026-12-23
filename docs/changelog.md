@@ -8,6 +8,12 @@ tags:
 
 # Changelog
 
+## v1.2.2
+
+**Other changes**
+
+- Switching to fully numerical terrain normal computation
+
 ## v1.2.1
 
 **Bug Fixing**
