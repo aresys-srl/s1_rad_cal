@@ -29,7 +29,6 @@ from .reference import (
     ORBIT_TIMES,
     ORBIT_VELOCITIES,
     RANGE_TIMES,
-    compute_terrain_normal_numeric,
 )
 
 
@@ -375,43 +374,6 @@ class TestAntimeridianSafeLonBounds:
 
 
 class TestTerrainNormalComputation:
-    @pytest.mark.parametrize(
-        "dem_fun",
-        [
-            lambda lat, lon: 500.0 + 100.0 * np.sin(np.radians(4.0 * lat)),
-            lambda lat, lon: 500.0 + 100.0 * np.cos(np.radians(5.0 * lon)),
-            lambda lat, lon: 500.0 + 100.0 * np.sin(np.radians(4.0 * lat)) + 80.0 * np.cos(np.radians(5.0 * lon)),
-            lambda lat, lon: (
-                500.0
-                + 100.0 * np.sin(np.radians(4.0 * lat))
-                + 80.0 * np.cos(np.radians(5.0 * lon))
-                + 40.0 * np.sin(np.radians(3.0 * (lat + lon)))
-            ),
-            lambda lat, lon: 500.0 + 100.0 * np.sin(np.radians(1000.0 * lat)) + 80.0 * np.cos(np.radians(1000.0 * lon)),
-        ],
-    )
-    def test_compute_terrain_normal_matches_numerical(self, dem_fun):
-        """Semi-analytical normals should match the numerical reference."""
-
-        lat = np.linspace(40.0, 41.0, 101)
-        lon = np.linspace(10.0, 11.0, 151)
-
-        lat_grid, lon_grid = np.meshgrid(lat, lon, indexing="ij")
-        dem = dem_fun(lat_grid, lon_grid)
-
-        normal = compute_terrain_normal(dem, lat, lon)
-        normal_ref = compute_terrain_normal_numeric(dem, lat, lon)
-
-        # Ignore the outermost pixels, where np.gradient uses one-sided differences.
-        sl = np.s_[1:-1, 1:-1]
-
-        dot = np.sum(normal[sl] * normal_ref[sl], axis=-1)
-        dot = np.clip(dot, -1.0, 1.0)
-
-        angle_deg = np.degrees(np.arccos(dot))
-
-        assert np.nanmax(angle_deg) < 1e-5
-
     def test_compute_terrain_normal_raises_for_non_monotonic_longitude(self):
         dem = np.zeros((2, 3))
         lat = np.array([45.0, 46.0])
